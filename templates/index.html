@@ -1,0 +1,60 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Атлас кода — справочник программиста</title>
+  <style>{% include 'site.css' %}</style>
+</head>
+<body>
+  <header>
+    <a class="brand" href="#"><span class="mark" aria-hidden="true">{ }</span>Атлас кода</a>
+    <nav><a href="#">Каталог</a></nav>
+  </header>
+  <main>
+    <div class="hero" id="hero">
+      <div>
+        <h1>Справочник<br>по программированию</h1>
+        <p>Изучайте Python, Java и Kotlin на примерах. Выберите тему в справочнике или решите задачу по коду.</p>
+      </div>
+      <div class="sample"><small>Python · сумма чисел</small>total = 0
+for i in range(1, 5):
+    total += i
+print(total)  # 10</div>
+    </div>
+    <div class="layout">
+      <aside class="side">
+        <nav class="sections" aria-label="Разделы справочника">
+          <a id="tab-reference" href="#" aria-current="page"><span aria-hidden="true">Aa</span>Справочный материал</a>
+          <a id="tab-tasks" href="#view=tasks"><span aria-hidden="true">{ }</span>Задания</a>
+        </nav>
+        <h2>Язык</h2>
+        <div id="langs"></div>
+        <label for="category">Категория</label>
+        <select id="category">
+          <option value="">Все категории</option>
+          <option>Основы</option><option>Управление</option><option>Данные</option>
+        </select>
+      </aside>
+      <div class="workspace">
+        <section id="catalog" aria-labelledby="section-title">
+          <h2 class="section-title" id="section-title">Справочный материал</h2>
+          <form class="search" role="search">
+            <input type="search" id="query" aria-label="Поиск по материалам" placeholder="Например, типы данных">
+            <button type="submit">Найти</button>
+          </form>
+          <p class="count" id="count" aria-live="polite"></p>
+          <div class="grid" id="cards"></div>
+        </section>
+        <article class="reader" id="reader" hidden tabindex="-1"></article>
+      </div>
+    </div>
+  </main>
+  <footer>Атлас кода · Учебный справочник</footer>
+  <script>
+    const offline = {{ offline | tojson }};
+    const searchFields = {{ search_fields | tojson }};
+    {% include 'catalog.js' %}
+  </script>
+</body>
+</html>
