@@ -44,6 +44,23 @@ function codeBlock(text) {
   return block;
 }
 
+function materialTable(tableData) {
+  const table = element('table', undefined, 'reference-table');
+  const caption = element('caption', tableData.caption);
+  const head = element('thead');
+  const headerRow = element('tr');
+  for (const heading of tableData.headers) headerRow.append(element('th', heading));
+  head.append(headerRow);
+  const body = element('tbody');
+  for (const values of tableData.rows) {
+    const row = element('tr');
+    for (const value of values) row.append(element('td', value));
+    body.append(row);
+  }
+  table.append(caption, head, body);
+  return table;
+}
+
 async function load(url) {
   const response = await fetch(url);
   if (response.status === 404) return null;
@@ -57,6 +74,7 @@ async function findRows(params, view) {
   const category = params.get('category');
   const words = (params.get('q') || '').toLowerCase().trim().split(/\s+/).filter(Boolean);
   return offline.filter(row => {
+    if (view === 'tasks' && !row.task_prompt) return false;
     if (lang && lang !== row.lang || category && category !== row.category) return false;
     const text = searchFields[view].map(key => row[key]).join(' ').toLowerCase();
     return words.every(word => text.includes(word));
@@ -76,17 +94,49 @@ function showReader(row, params, tasks) {
   reader.append(metadata(row), element('h1', title));
   if (tasks) {
     reader.append(
-      element('p', row.task_prompt, 'lead'), element('h2', 'Исходный код'), codeBlock(row.task_code),
-      disclosure('Подсказка', row.task_hint), disclosure('Посмотреть ответ', row.task_answer),
-      link('К теме «' + row.title + '»', route(params, {view: null, q: null}), 'related')
+      element('p', 'Выполняйте задания по порядку в своей среде разработки. Каждый следующий уровень требует больше самостоятельных действий.', 'lead'),
+      element('h2', 'Подготовка'), element('p', row.task_guidance)
+    );
+    for (const [index, assignment] of row.assignments.entries()) {
+      const section = element('section', undefined, 'assignment');
+      section.append(
+        element('p', assignment.level, 'difficulty'),
+        element('h2', 'Задание ' + (index + 1) + '. ' + assignment.title),
+        element('p', assignment.prompt),
+        element('h3', 'Пример входных данных'), codeBlock(assignment.input),
+        element('h3', 'Пример результата'), codeBlock(assignment.output),
+        element('h3', 'Как оформить решение'), element('p', assignment.requirements),
+        element('h3', 'Дополнительные проверки'), element('p', assignment.checks)
+      );
+      reader.append(section);
+    }
+    reader.append(
+      link('К теме «' + row.title + '»', route(params, {view: 'reference', q: null}), 'related')
     );
   } else {
     reader.append(
-      element('p', row.lead, 'lead'), element('p', row.note, 'explanation'),
+      element('p', row.lead, 'lead'),
+      element('h2', row.overview_title),
+      element('p', row.overview, 'overview'),
+      element('p', row.note, 'explanation')
+    );
+    for (const section of row.sections || []) {
+      reader.append(element('h2', section.title), element('p', section.text, 'overview'));
+    }
+    if (row.table) reader.append(materialTable(row.table));
+    reader.append(
       element('h2', 'Пример кода'), codeBlock(row.code),
       element('h2', 'Вывод программы'), codeBlock(row.output),
+      element('h2', 'Разбор кода'), element('p', row.walkthrough, 'walkthrough'),
+    );
+    if (row.extra_code) {
+      reader.append(element('h2', 'Дополнительный пример'), codeBlock(row.extra_code),
+        element('h3', 'Результат'), codeBlock(row.extra_output));
+    }
+    reader.append(
       link('Официальная документация ' + row.lang, row.source, 'source'),
-      link('Решить задание по теме', route(params, {view: 'tasks', q: null}), 'related')
+      link('Три задания по теме',
+        route(params, {view: 'tasks', id: row.id, category: null, q: null}), 'related')
     );
   }
   reader.focus({preventScroll: true});
@@ -94,7 +144,8 @@ function showReader(row, params, tasks) {
 }
 
 function showCards(rows, params, tasks) {
-  byId('count').textContent = (tasks ? 'Заданий' : 'Материалов') + ' в подборке: ' + rows.length;
+  const total = tasks ? rows.reduce((sum, row) => sum + row.assignments.length, 0) : rows.length;
+  byId('count').textContent = tasks ? 'Тем: ' + rows.length + ' · Заданий: ' + total : 'Материалов в подборке: ' + total;
   const cards = byId('cards');
   cards.replaceChildren();
   for (const row of rows) {
@@ -124,12 +175,15 @@ async function render() {
   const id = params.get('id');
   const tasks = params.get('view') === 'tasks';
   const view = tasks ? 'tasks' : 'reference';
+  byId('reader').replaceChildren();
+  byId('cards').replaceChildren();
+  byId('count').textContent = id ? '' : 'Загружаем подборку…';
   byId('catalog').hidden = Boolean(id);
   byId('reader').hidden = !id;
   byId('hero').hidden = Boolean(id);
   for (const key of Object.keys(tabs)) {
     const tab = byId('tab-' + key);
-    tab.href = route(params, {view: key === 'tasks' ? key : null, id: null});
+    tab.href = route(params, {view: key, id: null, q: key === view ? params.get('q') : null});
     if (key === view) tab.setAttribute('aria-current', 'page');
     else tab.removeAttribute('aria-current');
   }
